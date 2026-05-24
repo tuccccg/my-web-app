@@ -1,0 +1,2332 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="view-transition" content="same-origin">
+<title>MoodFeed · 刷到懂你的今日情绪卡</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;700;900&family=Noto+Sans+SC:wght@300;400;500;700;900&family=Manrope:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --font-serif: "Noto Serif SC", serif;
+  --font-sans: "Manrope", "Noto Sans SC", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+  --ink: #2d2418;
+  --muted: #8b7240;
+  --brown: #68421f;
+  --gold: #d49a35;
+  --paper: #fff7e8;
+  --cream: #ffe8bd;
+  --line: rgba(126, 76, 30, 0.14);
+}
+
+* { box-sizing: border-box; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; min-height: 100%; overflow: hidden; }
+body {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-sans);
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 16% 12%, rgba(255, 218, 150, .45), transparent 30%),
+    radial-gradient(circle at 84% 80%, rgba(255, 168, 190, .30), transparent 30%),
+    linear-gradient(135deg, #fff8e9 0%, #f0d3b4 100%);
+}
+button { font: inherit; }
+.ml-2 { margin-left: .5rem; }
+
+.app-shell {
+  position: relative;
+  width: min(100vw, 430px);
+  height: min(100vh, 932px);
+  max-height: 100vh;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 20% 8%, rgba(255, 255, 255, .92), transparent 38%),
+    radial-gradient(ellipse at 88% 78%, rgba(255, 210, 142, .58), transparent 40%),
+    linear-gradient(180deg, #fff6e4 0%, #f5d9b7 100%);
+  box-shadow: 0 30px 90px rgba(55, 34, 18, .25);
+}
+
+.app-shell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle, rgba(255,255,255,.62) 0 1px, transparent 1.5px) 10px 36px / 70px 70px,
+    radial-gradient(circle, rgba(223,172,86,.28) 0 1px, transparent 1.6px) 42px 10px / 110px 110px;
+  opacity: .35;
+}
+
+.douyin-status {
+  position: relative;
+  z-index: 50;
+  height: 42px;
+  padding: 0 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+  font-weight: 900;
+}
+.status-icons { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; }
+.battery {
+  position: relative;
+  width: 22px;
+  height: 11px;
+  border: 2px solid currentColor;
+  border-radius: 4px;
+}
+.battery::before {
+  content: "";
+  position: absolute;
+  right: -5px;
+  top: 3px;
+  width: 3px;
+  height: 4px;
+  border-radius: 1px;
+  background: currentColor;
+}
+.battery::after {
+  content: "";
+  position: absolute;
+  inset: 2px 4px 2px 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.douyin-tabs {
+  position: relative;
+  z-index: 50;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+}
+.icon-button {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  font-size: 19px;
+  flex: 0 0 auto;
+}
+.channel-tabs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #806035;
+  font-size: 15px;
+  font-weight: 800;
+}
+.channel-tabs span { white-space: nowrap; }
+.channel-tabs .active {
+  position: relative;
+  color: var(--ink);
+  font-weight: 950;
+}
+.channel-tabs .active::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  width: 22px;
+  height: 3px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: linear-gradient(90deg, #2d2418, #b8893f);
+}
+
+.page-viewport {
+  position: relative;
+  z-index: 5;
+  height: calc(100% - 86px);
+  overflow: hidden;
+}
+.page-shell { height: 100%; position: relative; }
+
+.page-enter-active,
+.page-leave-active {
+  transition: opacity .35s ease, transform .35s cubic-bezier(.22,1,.36,1);
+}
+.page-enter-from { opacity: 0; transform: translateY(18px) scale(.985); }
+.page-leave-to { opacity: 0; transform: translateY(-14px) scale(.99); }
+
+.soft-cloud,
+.soft-bubble,
+.soft-spark {
+  position: absolute;
+  pointer-events: none;
+  z-index: 0;
+}
+.soft-cloud {
+  width: 82px;
+  height: 44px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.68);
+  filter: blur(.6px);
+  box-shadow: 20px -8px 0 rgba(255,255,255,.68), 42px 4px 0 rgba(255,255,255,.52);
+}
+.soft-bubble {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.82);
+  background: radial-gradient(circle at 28% 24%, rgba(255,255,255,.95), rgba(255,255,255,.18) 38%, rgba(255,255,255,.04) 66%);
+  box-shadow: inset 8px 8px 22px rgba(255,255,255,.42), 0 18px 40px rgba(153,95,40,.10);
+  animation: bubble-float 8s ease-in-out infinite;
+}
+.soft-spark {
+  color: #d99b2f;
+  font-size: 20px;
+  text-shadow: 0 6px 18px rgba(223,153,45,.35);
+  animation: sparkle 3.2s ease-in-out infinite;
+}
+@keyframes bubble-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-14px); }
+}
+@keyframes sparkle {
+  0%, 100% { opacity: .35; transform: scale(.82) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.18) rotate(28deg); }
+}
+
+/* ===== Bottom Progress Bar ===== */
+.feed-progress {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 78px;
+  z-index: 70;
+  min-height: 48px;
+  display: grid;
+  grid-template-columns: 46px 1fr 96px;
+  align-items: center;
+  gap: 10px;
+  padding: 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,.74);
+  background:
+    radial-gradient(circle at 22% 18%, rgba(255,255,255,.94), transparent 34%),
+    linear-gradient(135deg, rgba(255,255,255,.72), rgba(255,226,188,.74));
+  backdrop-filter: blur(24px);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.9),
+    inset 0 -10px 24px rgba(255,184,123,.12),
+    0 12px 28px rgba(145,88,38,.14);
+  transition: opacity .3s ease, transform .3s ease;
+}
+.feed-progress.hidden-bar {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(10px);
+}
+.feed-btn {
+  position: relative;
+  overflow: hidden;
+  height: 36px;
+  border: 1px solid rgba(255,255,255,.76);
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  gap: 6px;
+  color: #6b3f1d;
+  background:
+    radial-gradient(circle at 24% 18%, rgba(255,255,255,.95), transparent 35%),
+    linear-gradient(135deg, #fff4d2 0%, #ffd084 52%, #ffaaa4 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.9),
+    0 8px 18px rgba(205,126,55,.22);
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.feed-btn::before {
+  content: "";
+  position: absolute;
+  inset: 3px 7px auto;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255,255,255,.55), rgba(255,255,255,0));
+  pointer-events: none;
+}
+.feed-btn > * { position: relative; z-index: 1; }
+.feed-btn.back {
+  color: var(--brown);
+  background:
+    radial-gradient(circle at 25% 18%, rgba(255,255,255,.96), transparent 36%),
+    linear-gradient(135deg, rgba(255,255,255,.78), rgba(255,239,211,.76));
+  border: 1px solid rgba(255,255,255,.72);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 6px 14px rgba(145,88,38,.10);
+}
+.feed-btn:disabled { opacity: .38; cursor: not-allowed; }
+.dot-progress { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(104,66,31,.22);
+  transition: width .25s ease, background .25s ease;
+}
+.dot.active {
+  width: 28px;
+  background: linear-gradient(90deg, #ff6f7e, #d8a15c);
+}
+.dot.passed { background: rgba(216,161,92,.62); }
+
+.tiktok-tabbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  height: 72px;
+  padding: 8px 20px 15px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: center;
+  background: linear-gradient(180deg, rgba(255,248,229,.46), rgba(255,232,181,.93));
+  border-top: 1px solid rgba(212,175,95,.20);
+  backdrop-filter: blur(22px);
+}
+.tiktok-tabbar div {
+  display: grid;
+  place-items: center;
+  gap: 3px;
+  color: #8b6339;
+  font-size: 11px;
+  font-weight: 900;
+}
+.tiktok-tabbar i { font-size: 18px; }
+.tiktok-tabbar .home { color: var(--ink); }
+.tiktok-tabbar .plus {
+  width: 44px;
+  height: 34px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(90deg, #22d3ee 0 18%, #fff 18% 82%, #ff477e 82%);
+  box-shadow: 0 8px 18px rgba(95,55,23,.16);
+}
+.tiktok-tabbar .plus i {
+  color: var(--ink);
+  font-size: 19px;
+}
+
+/* ===== Home Page (P1) ===== */
+.home-page {
+  height: 100%;
+  position: relative;
+  padding: 10px 18px 0;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 158px; /* tabbar 72 + feed-progress ~78 + gap */
+}
+.hero-stack { position: relative; z-index: 2; flex-shrink: 0; }
+.hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.58);
+  border: 1px solid rgba(255,255,255,.76);
+  color: #a36c25;
+  font-size: 10px;
+  letter-spacing: .12em;
+  font-weight: 900;
+  font-family: var(--font-mono);
+}
+.hero-title {
+  margin: 8px 0 0;
+  max-width: 300px;
+  font-family: var(--font-serif);
+  color: #6a411d;
+  font-size: 36px;
+  line-height: 1.08;
+  font-weight: 900;
+  letter-spacing: 0;
+}
+.hero-subtitle {
+  margin: 6px 0 0;
+  color: rgba(104,66,31,.78);
+  font-size: 12.5px;
+  line-height: 1.5;
+  font-weight: 700;
+}
+.mood-grid {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+  flex: 1;
+  min-height: 0;
+}
+.mood-card {
+  position: relative;
+  border: 1px solid rgba(255,255,255,.74);
+  border-radius: 22px;
+  padding: 8px 6px;
+  color: #6a411d;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.80), rgba(255,249,236,.48)),
+    var(--card-grad);
+  box-shadow:
+    inset 0 2px 1px rgba(255,255,255,.86),
+    inset 0 -18px 30px rgba(255,255,255,.34),
+    0 16px 30px rgba(141,86,31,.12);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+}
+.mood-card.selected {
+  transform: translateY(-3px);
+  filter: saturate(1.08);
+  box-shadow:
+    0 0 0 3px rgba(255,255,255,.92),
+    0 0 0 6px color-mix(in srgb, var(--glow), transparent 38%),
+    0 20px 42px color-mix(in srgb, var(--glow), transparent 50%),
+    inset 0 2px 1px rgba(255,255,255,.92);
+}
+.mood-emoji {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 24px;
+  background: rgba(255,255,255,.66);
+  box-shadow: inset 0 8px 18px rgba(255,255,255,.62), 0 10px 20px rgba(117,72,25,.10);
+  flex-shrink: 0;
+}
+.mood-name {
+  display: block;
+  font-family: var(--font-serif);
+  font-size: 12.5px;
+  font-weight: 900;
+  text-align: center;
+}
+.mood-desc {
+  display: block;
+  color: rgba(95,55,23,.68);
+  font-size: 9px;
+  line-height: 1.3;
+  text-align: center;
+}
+.feature-strip {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-top: 8px;
+  padding: 9px 10px;
+  border-radius: 24px;
+  border: 1px solid rgba(255,255,255,.74);
+  background: rgba(255,255,255,.52);
+  backdrop-filter: blur(20px);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.88), 0 18px 38px rgba(128,76,26,.10);
+  flex-shrink: 0;
+}
+.feature-strip div {
+  text-align: center;
+  color: #6a411d;
+  font-size: 10px;
+  line-height: 1.35;
+  font-weight: 900;
+  border-right: 1px solid rgba(110,61,18,.12);
+}
+.feature-strip div:last-child { border-right: 0; }
+.feature-strip i { display: block; font-size: 15px; margin-bottom: 4px; color: #9a6729; }
+.primary-cta {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 8px;
+  border: 0;
+  border-radius: 999px;
+  color: #fff8ea;
+  background: linear-gradient(135deg, #2d2418, #5b3718);
+  box-shadow: 0 18px 34px rgba(71,44,20,.22), inset 0 1px 0 rgba(255,216,107,.22);
+  font-size: 15px;
+  font-weight: 950;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* ===== Tarot Page (P2) — GSAP ===== */
+.tarot-immersive {
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  color: #5a4a2e;
+  background:
+    radial-gradient(ellipse at 20% 10%, #fff3d2 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 90%, #ffe0a8 0%, transparent 50%),
+    linear-gradient(135deg, #FFF8E5 0%, #FFE8B5 100%);
+}
+
+/* Title */
+.tarot-immersive .title-section {
+  position: relative;
+  z-index: 25;
+  padding: 12px 22px 0;
+}
+.tarot-immersive .main-title {
+  margin: 0;
+  color: #2d2418;
+  font-size: 28px;
+  line-height: 1.2;
+  font-family: var(--font-serif);
+  font-weight: 900;
+}
+.number-shimmer {
+  background: linear-gradient(90deg, #b8893f 0%, #e6b958 25%, #f4d68a 50%, #e6b958 75%, #b8893f 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gold-shimmer 3s linear infinite;
+}
+@keyframes gold-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.tarot-immersive .subtitle {
+  margin: 3px 0 0;
+  color: #8b7240;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.tarot-indicators {
+  display: flex;
+  gap: 14px;
+  margin-top: 10px;
+}
+.tarot-indicators .indicator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #5a4a2e;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.indicator-icon {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, rgba(255,220,140,.82), rgba(212,175,95,.38));
+  border: 1px solid rgba(212,175,95,.42);
+  color: #8b6f30;
+  font-size: 9px;
+  flex-shrink: 0;
+}
+
+/* 3D Scene */
+.t-scene {
+  position: absolute;
+  inset: 0;
+  perspective: 1400px;
+  perspective-origin: 50% 40%;
+  z-index: 10;
+  pointer-events: none;
+}
+.t-scene-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  will-change: transform;
+  transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Glass Pedestals */
+.t-pedestal {
+  position: absolute;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+.t-pedestal-top {
+  position: absolute;
+  top: 0; left: 0; width: 100%; height: 14px;
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.4) 60%, rgba(212,175,95,0.3)),
+    linear-gradient(180deg, rgba(255,255,255,0.7), rgba(255,255,255,0.3));
+  border-radius: 50%;
+  border: 0.5px solid rgba(255,255,255,0.9);
+  box-shadow: inset 0 -1px 2px rgba(212,175,95,0.2), 0 1px 3px rgba(212,175,95,0.15);
+}
+.t-pedestal-body {
+  position: absolute;
+  top: 7px; left: 0; width: 100%;
+  background: linear-gradient(180deg, rgba(255,255,255,0.35) 0%, rgba(255,255,255,0.15) 30%, rgba(255,240,200,0.1) 60%, rgba(255,255,255,0.25) 100%);
+  backdrop-filter: blur(8px);
+  border-left: 1px solid rgba(255,255,255,0.6);
+  border-right: 1px solid rgba(255,255,255,0.6);
+  box-shadow: inset 6px 0 12px -6px rgba(255,255,255,0.5), 0 8px 24px -6px rgba(180,140,70,0.18);
+}
+.t-pedestal-bottom {
+  position: absolute;
+  bottom: -6px; left: 0; width: 100%; height: 12px;
+  background: radial-gradient(ellipse at 50% 50%, rgba(180,140,70,0.25), transparent 70%);
+  border-radius: 50%;
+  filter: blur(3px);
+}
+.t-pedestal-base-ring {
+  position: absolute;
+  bottom: 0; left: 0; width: 100%; height: 10px;
+  background: radial-gradient(ellipse at 50% 60%, rgba(255,255,255,0.5) 0%, rgba(212,175,95,0.3) 80%);
+  border-radius: 50%;
+  border-top: 1px solid rgba(255,255,255,0.6);
+}
+
+/* Tarot Cards */
+.t-card {
+  position: absolute;
+  width: 78px;
+  height: 116px;
+  border-radius: 7px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255,255,255,0.6), transparent 50%),
+    linear-gradient(145deg, #FFFDF5 0%, #FFF1D0 60%, #F5E0A8 100%);
+  box-shadow:
+    0 6px 16px rgba(180,140,70,0.3),
+    0 2px 4px rgba(180,140,70,0.15),
+    inset 0 1px 0 rgba(255,255,255,0.9),
+    inset 0 -1px 0 rgba(212,175,95,0.3);
+  border: 1px solid rgba(212,175,95,0.55);
+  transform-style: preserve-3d;
+  will-change: transform;
+  pointer-events: auto;
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+}
+.t-card::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 0.5px solid rgba(212,175,95,0.45);
+  border-radius: 5px;
+  pointer-events: none;
+}
+.t-card::after {
+  content: '';
+  position: absolute;
+  top: 0; left: -100%;
+  width: 50%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent);
+  transform: skewX(-20deg);
+  transition: left 0.6s ease;
+}
+.t-card:hover::after { left: 200%; }
+.t-card-roman {
+  position: absolute;
+  top: 6px; left: 0; right: 0;
+  text-align: center;
+  font-family: 'Georgia', 'Times New Roman', serif;
+  font-size: 9px;
+  color: #8b6f30;
+  letter-spacing: 1.5px;
+  font-weight: 600;
+}
+.t-card-art {
+  position: absolute;
+  top: 20px; left: 8px; right: 8px; height: 64px;
+  background: radial-gradient(circle at 50% 50%, rgba(255,240,200,0.6), rgba(232,200,140,0.4));
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  line-height: 1;
+  filter: drop-shadow(0 2px 3px rgba(139,114,64,0.25));
+}
+.t-card-art-bg {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 30% 30%, rgba(255,255,255,0.5), transparent 40%),
+    radial-gradient(circle at 70% 70%, rgba(212,175,95,0.2), transparent 40%);
+  border-radius: 4px;
+}
+.t-card-name {
+  position: absolute;
+  bottom: 6px; left: 4px; right: 4px;
+  text-align: center;
+  font-family: var(--font-serif);
+  font-size: 8px;
+  color: #5a4a2e;
+  letter-spacing: 0.8px;
+  font-weight: 700;
+  padding: 3px 0;
+  background: linear-gradient(180deg, rgba(255,255,255,0.4), rgba(212,175,95,0.15));
+  border-radius: 3px;
+  border-top: 0.5px solid rgba(212,175,95,0.3);
+}
+.t-card-selected {
+  box-shadow:
+    0 0 30px rgba(255,200,100,1),
+    0 0 60px rgba(255,200,100,0.7),
+    0 0 100px rgba(255,220,140,0.4),
+    0 10px 30px rgba(180,140,70,0.5),
+    inset 0 1px 0 rgba(255,255,255,0.9);
+  z-index: 100 !important;
+}
+.t-ghost-card {
+  position: absolute;
+  width: 60px; height: 88px;
+  border-radius: 6px;
+  background: linear-gradient(145deg, rgba(255,253,245,0.7), rgba(245,224,168,0.5));
+  border: 1px solid rgba(212,175,95,0.4);
+  box-shadow: 0 4px 10px rgba(180,140,70,0.2);
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+/* Shuffle overlay & ring */
+.t-shuffle-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 45%, rgba(255,220,140,0) 0%, rgba(255,220,140,0) 40%, rgba(255,220,140,0.2) 80%);
+  opacity: 0;
+  z-index: 15;
+}
+.t-center-ring {
+  position: absolute;
+  top: 45%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 200px; height: 200px;
+  border-radius: 50%;
+  border: 1px solid rgba(212,175,95,0.4);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+.t-center-ring::before {
+  content: '';
+  position: absolute;
+  inset: 20px;
+  border-radius: 50%;
+  border: 0.5px dashed rgba(212,175,95,0.5);
+}
+
+/* Action bar inside tarot page */
+.t-action-bar {
+  position: absolute;
+  bottom: 158px; /* above tabbar+progress */
+  left: 0; right: 0;
+  padding: 0 16px;
+  z-index: 20;
+}
+.t-action-glass {
+  background: linear-gradient(135deg, rgba(255,255,255,0.7), rgba(255,245,220,0.5));
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255,255,255,0.8);
+  border-radius: 18px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 12px 30px rgba(180,140,70,0.18), inset 0 1px 0 rgba(255,255,255,0.9);
+}
+.mini-deck {
+  position: relative;
+  width: 44px; height: 56px;
+  flex-shrink: 0;
+}
+.mini-deck > div {
+  position: absolute;
+  width: 30px; height: 44px;
+  border-radius: 4px;
+  background: linear-gradient(145deg, #FFFDF5, #F5E0A8);
+  border: 1px solid rgba(212,175,95,0.5);
+  box-shadow: 0 2px 5px rgba(180,140,70,0.25);
+}
+.mini-deck > div:nth-child(1) { left: 0; top: 6px; transform: rotate(-12deg); }
+.mini-deck > div:nth-child(2) { left: 7px; top: 4px; transform: rotate(0deg); }
+.mini-deck > div:nth-child(3) {
+  left: 14px; top: 6px; transform: rotate(10deg);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; color: #8b6f30;
+}
+.t-action-text { flex: 1; min-width: 0; }
+.t-action-title { font-size: 14px; font-weight: 700; color: #2d2418; line-height: 1.2; }
+.t-action-sub { font-size: 11px; color: #8b7240; margin-top: 2px; }
+.t-explore-btn {
+  background: linear-gradient(135deg, #3a2c12 0%, #1f1709 100%);
+  color: #ffd86b;
+  border-radius: 999px;
+  padding: 9px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  border: 1px solid rgba(255,216,107,0.3);
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 6px 14px rgba(58,44,18,0.4), inset 0 1px 0 rgba(255,216,107,0.25);
+  transition: transform 0.15s;
+  white-space: nowrap;
+}
+.t-explore-btn:active { transform: scale(0.95); }
+.t-explore-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* Tarot reveal panel — positioned in app-shell (above everything) */
+.tarot-reveal-overlay {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  z-index: 85;
+  background:
+    linear-gradient(180deg, rgba(255,251,240,0.97) 0%, rgba(255,244,216,0.97) 100%);
+  backdrop-filter: blur(30px);
+  border-top: 1px solid rgba(212,175,95,0.4);
+  border-radius: 28px 28px 0 0;
+  padding: 16px 22px 88px;
+  box-shadow: 0 -16px 50px rgba(180,140,70,0.28);
+  transform: translateY(100%);
+  will-change: transform;
+}
+.t-reveal-handle {
+  width: 40px; height: 4px;
+  background: rgba(139,114,64,0.3);
+  border-radius: 2px;
+  margin: 0 auto 10px;
+}
+.t-reveal-label {
+  text-align: center;
+  font-size: 11px;
+  color: #b8893f;
+  letter-spacing: 4px;
+  margin-bottom: 6px;
+  font-weight: 700;
+}
+.t-reveal-name {
+  text-align: center;
+  font-size: 26px;
+  font-weight: 900;
+  color: #2d2418;
+  font-family: var(--font-serif);
+  margin-bottom: 2px;
+}
+.t-reveal-en {
+  text-align: center;
+  font-family: 'Georgia', serif;
+  font-size: 11px;
+  color: #8b6f30;
+  letter-spacing: 2px;
+  margin-bottom: 12px;
+}
+.t-reveal-tags {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.t-reveal-tag {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(255,240,200,0.8), rgba(232,200,140,0.4));
+  border: 0.5px solid rgba(212,175,95,0.5);
+  font-size: 11px;
+  color: #5a4a2e;
+  font-weight: 600;
+}
+.t-reveal-meaning {
+  font-size: 13.5px;
+  color: #5a4a2e;
+  line-height: 1.7;
+  text-align: center;
+  padding: 0 4px;
+}
+.t-reveal-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+.t-reveal-btn-sec {
+  flex: 1; padding: 12px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.6);
+  border: 1px solid rgba(212,175,95,0.4);
+  font-size: 13px; color: #5a4a2e; font-weight: 700;
+  cursor: pointer;
+}
+.t-reveal-btn-pri {
+  flex: 1; padding: 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #3a2c12, #1f1709);
+  color: #ffd86b;
+  border: 1px solid rgba(255,216,107,0.3);
+  font-size: 13px; font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(58,44,18,0.3);
+}
+
+/* ===== Choice Page (P3) ===== */
+.choice-page {
+  height: 100%;
+  position: relative;
+  padding: 14px 18px 158px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.warm-hero {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+  margin-bottom: 10px;
+}
+.section-kicker {
+  color: #c67b1a;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: .18em;
+  font-weight: 900;
+}
+.section-title {
+  margin: 6px 0 0;
+  color: #6a411d;
+  font-family: var(--font-serif);
+  font-size: 30px;
+  line-height: 1.14;
+  font-weight: 900;
+}
+.section-sub {
+  margin: 5px 0 0;
+  color: rgba(104,66,31,.76);
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 700;
+}
+.warm-quote-card {
+  position: relative;
+  z-index: 2;
+  border-radius: 22px;
+  padding: 12px 14px;
+  border: 1px solid rgba(255,255,255,.76);
+  background: linear-gradient(145deg, rgba(255,255,255,.70), rgba(255,244,224,.50));
+  backdrop-filter: blur(24px);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.9), 0 20px 44px rgba(133,79,28,.12);
+  color: #6a411d;
+  font-family: var(--font-serif);
+  font-size: 14.5px;
+  line-height: 1.7;
+  flex-shrink: 0;
+  margin-bottom: 10px;
+}
+.choice-panel {
+  position: relative;
+  z-index: 2;
+  border-radius: 26px;
+  padding: 12px;
+  border: 1px solid rgba(255,255,255,.76);
+  background: linear-gradient(145deg, rgba(255,255,255,.70), rgba(255,244,224,.50));
+  backdrop-filter: blur(24px);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.9), 0 20px 44px rgba(133,79,28,.12);
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+  flex: 1;
+}
+.choice-card {
+  position: relative;
+  border: 1px solid rgba(255,255,255,.72);
+  border-radius: 22px;
+  padding: 12px;
+  text-align: left;
+  color: #6a411d;
+  background: rgba(255,255,255,.50);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.86), 0 14px 28px rgba(133,79,28,.08);
+  cursor: pointer;
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.choice-card.selected {
+  transform: translateY(-2px);
+  border-color: #e69b38;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.90), 0 16px 34px rgba(217,139,48,.24);
+}
+.choice-card .check {
+  position: absolute;
+  right: 10px; top: 10px;
+  width: 22px; height: 22px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  background: linear-gradient(135deg, #ffad5f, #ff6f7e);
+  font-size: 10px;
+}
+.choice-icon {
+  width: 42px; height: 42px;
+  display: grid; place-items: center;
+  margin-bottom: 8px;
+  border-radius: 16px;
+  color: #754512;
+  background: linear-gradient(145deg, #fff7e8, #f2bd72);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.78), 0 10px 18px rgba(148,91,36,.12);
+  font-size: 20px;
+}
+.choice-card h3 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 900;
+}
+.choice-card p {
+  margin: 4px 0 0;
+  color: rgba(93,55,25,.72);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+/* ===== Recommendation Page (P3 rec) ===== */
+.recommendation-page {
+  height: 100%;
+  position: relative;
+  padding: 18px 18px 158px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+.recommendation-page::-webkit-scrollbar { display: none; }
+.rec-header {
+  position: relative;
+  z-index: 2;
+  margin-bottom: 12px;
+}
+.rec-header h2 {
+  margin: 6px 0 0;
+  color: #6a411d;
+  font-family: var(--font-serif);
+  font-size: 30px;
+  line-height: 1.15;
+  font-weight: 900;
+}
+.rec-header h2 em {
+  color: #ef704d;
+  font-style: normal;
+}
+.rec-header p {
+  margin: 6px 0 0;
+  color: rgba(95,55,23,.80);
+  font-size: 13px;
+  line-height: 1.6;
+  font-weight: 700;
+}
+.rec-card {
+  position: relative;
+  z-index: 2;
+  overflow: hidden;
+  margin-bottom: 12px;
+  border-radius: 24px;
+  border: 1px solid rgba(255,255,255,.76);
+  background: linear-gradient(145deg, rgba(255,255,255,.70), rgba(255,244,224,.50));
+  backdrop-filter: blur(24px);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.9), 0 20px 44px rgba(133,79,28,.12);
+}
+.movie-rec-card {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 12px;
+  padding: 12px;
+}
+.movie-poster {
+  min-height: 148px;
+  border-radius: 16px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 14px 8px;
+  text-align: center;
+  color: #ffe7a7;
+  background: var(--poster);
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 900;
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.36), 0 16px 26px rgba(83,37,20,.16);
+}
+.movie-info h3,
+.sport-info h3,
+.food-info h3,
+.music-info h3 {
+  margin: 0 0 6px;
+  color: #6a411d;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  line-height: 1.2;
+  font-weight: 900;
+}
+.meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: rgba(95,55,23,.80);
+  font-size: 11px;
+  font-weight: 900;
+}
+.stars { color: #ce790d; letter-spacing: .04em; }
+.rec-card p {
+  color: rgba(95,55,23,.84);
+  font-family: var(--font-serif);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.movie-quote {
+  color: #c87518 !important;
+  font-style: italic;
+}
+.music-rec-card {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: 13px;
+  align-items: center;
+  padding: 14px;
+}
+.music-cover {
+  position: relative;
+  width: 84px;
+  aspect-ratio: 1;
+  border-radius: 22px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: #fff;
+  background: linear-gradient(145deg, #f7a85a, #7ba8db);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.62), 0 12px 24px rgba(110,61,18,.12);
+  font-size: 36px;
+}
+.music-cover::before {
+  content: "♪";
+  position: absolute;
+  right: 10px; top: 6px;
+  color: rgba(255,255,255,.70);
+  font-size: 18px;
+}
+.music-player {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  color: #8a5a28;
+  font-size: 12px;
+  font-weight: 900;
+}
+.food-rec-card { padding: 0; }
+.food-image {
+  position: relative;
+  height: 140px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: var(--food-bg);
+  font-size: 52px;
+}
+.food-badge {
+  position: absolute;
+  top: 12px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  color: #fff8e8;
+  background: rgba(101,62,28,.42);
+  backdrop-filter: blur(10px);
+  font-size: 11px;
+  font-weight: 900;
+}
+.food-badge.left { left: 12px; }
+.food-badge.right {
+  right: 12px;
+  color: #5a3516;
+  background: rgba(255,229,139,.88);
+}
+.food-info { padding: 14px 16px 16px; }
+.mini-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: max-content;
+  max-width: 100%;
+  padding: 7px 12px;
+  border-radius: 999px;
+  color: #8a5a28;
+  background: rgba(255,255,255,.62);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.85), 0 8px 16px rgba(114,70,31,.08);
+  font-size: 12px;
+  font-weight: 900;
+}
+.sport-rec-card {
+  display: grid;
+  grid-template-columns: 100px 1fr;
+  min-height: 170px;
+}
+.sport-illust {
+  display: grid;
+  place-items: center;
+  border-right: 1px solid rgba(255,255,255,.55);
+  background: linear-gradient(180deg, rgba(255,255,255,.36), rgba(255,226,190,.24));
+  font-size: 46px;
+}
+.sport-info { padding: 16px 14px; }
+.sport-info .meta-line span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ===== Summary Page (P4) ===== */
+.summary-page {
+  height: 100%;
+  position: relative;
+  padding: 12px 18px 158px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+.summary-page::-webkit-scrollbar { display: none; }
+.summary-face {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 120px; height: 88px;
+  margin: 0 auto 2px;
+  font-size: 66px;
+  filter: drop-shadow(0 20px 28px rgba(138,81,29,.18));
+}
+.summary-mood-pill {
+  position: relative;
+  z-index: 2;
+  width: max-content;
+  max-width: 92%;
+  margin: 0 auto 12px;
+  padding: 8px 20px;
+  border-radius: 999px;
+  color: #6a411d;
+  background: rgba(255,255,255,.70);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.88), 0 12px 28px rgba(128,76,26,.12);
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-weight: 900;
+}
+.summary-card {
+  position: relative;
+  z-index: 2;
+  border-radius: 30px;
+  padding: 16px 15px;
+  border: 1px solid rgba(255,255,255,.76);
+  background: linear-gradient(145deg, rgba(255,255,255,.76), rgba(255,244,224,.56));
+  backdrop-filter: blur(24px);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.9), 0 22px 54px rgba(133,79,28,.14);
+}
+.summary-card h2 {
+  margin: 0;
+  color: #6a411d;
+  text-align: center;
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 900;
+}
+.summary-meta {
+  margin-top: 6px;
+  color: rgba(95,55,23,.74);
+  text-align: center;
+  font-size: 12px;
+  font-weight: 800;
+}
+.summary-divider {
+  margin: 12px 0;
+  border-top: 1px dashed rgba(126,76,30,.28);
+}
+.summary-quote {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 11px;
+  padding: 12px;
+  border-radius: 20px;
+  border: 1px solid rgba(255,255,255,.72);
+  background: rgba(255,255,255,.46);
+}
+.summary-quote-icon {
+  width: 48px; height: 48px;
+  display: grid; place-items: center;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #fff, #ffd9c6);
+  font-size: 22px;
+}
+.summary-quote b {
+  color: #c87518;
+  font-family: var(--font-serif);
+}
+.summary-quote p {
+  margin: 5px 0 0;
+  color: #6a411d;
+  font-size: 12.5px;
+  line-height: 1.6;
+  font-weight: 700;
+}
+.summary-list {
+  margin-top: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.62);
+  border-radius: 22px;
+  background: rgba(255,255,255,.34);
+}
+.summary-row {
+  display: grid;
+  grid-template-columns: 42px 1fr 18px;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(126,76,30,.12);
+}
+.summary-row:last-child { border-bottom: 0; }
+.summary-row-icon {
+  width: 38px; height: 38px;
+  display: grid; place-items: center;
+  border-radius: 13px;
+  color: #754512;
+  background: linear-gradient(145deg, #fff7e8, #eec27a);
+  font-size: 16px;
+}
+.summary-row b {
+  display: block;
+  color: #6a411d;
+  font-family: var(--font-serif);
+  font-size: 14px;
+  font-weight: 900;
+}
+.summary-row span {
+  display: block;
+  margin-top: 1px;
+  color: rgba(95,55,23,.76);
+  font-size: 11px;
+  line-height: 1.35;
+  font-weight: 700;
+}
+.summary-actions {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 14px;
+}
+.summary-actions button {
+  min-height: 48px;
+  border: 0;
+  border-radius: 999px;
+  color: #6a411d;
+  background: rgba(255,255,255,.74);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.85), 0 14px 24px rgba(133,79,28,.12);
+  font-size: 14px;
+  font-weight: 950;
+  cursor: pointer;
+}
+.summary-actions .share {
+  color: #fff;
+  background: linear-gradient(135deg, #ff6070, #ffb16a);
+}
+
+/* ===== Toast ===== */
+.toast {
+  position: absolute;
+  left: 50%;
+  top: 96px;
+  z-index: 120;
+  max-width: 82%;
+  transform: translateX(-50%);
+  padding: 10px 14px;
+  border-radius: 999px;
+  color: #fff8ea;
+  background: rgba(45,36,24,.78);
+  backdrop-filter: blur(18px);
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+  box-shadow: 0 16px 32px rgba(55,36,18,.22);
+}
+.toast-enter-active,
+.toast-leave-active { transition: opacity .22s ease, transform .22s ease; }
+.toast-enter-from,
+.toast-leave-to { opacity: 0; transform: translate(-50%, -8px); }
+
+@media (max-width: 390px) {
+  .channel-tabs { font-size: 13.5px; gap: 6px; }
+  .hero-title { font-size: 32px; }
+  .mood-grid { gap: 6px; }
+  .mood-emoji { width: 38px; height: 38px; font-size: 20px; }
+  .mood-name { font-size: 11.5px; }
+  .mood-desc { font-size: 8.5px; }
+  .movie-rec-card, .sport-rec-card { grid-template-columns: 1fr; }
+  .movie-poster { min-height: 120px; }
+  .sport-illust { min-height: 100px; border-right: 0; border-bottom: 1px solid rgba(255,255,255,.55); }
+  .feed-progress { grid-template-columns: 40px 1fr 86px; left: 12px; right: 12px; }
+  .feed-btn { font-size: 11px; }
+}
+
+@media (max-height: 760px) {
+  .hero-title { font-size: 30px; }
+  .hero-subtitle { display: none; }
+  .mood-card { border-radius: 18px; }
+  .mood-desc { display: none; }
+  .feature-strip { margin-top: 6px; }
+  .primary-cta { min-height: 42px; }
+  .feed-progress { bottom: 70px; }
+  .tiktok-tabbar { height: 64px; padding-bottom: 10px; }
+  .home-page { padding-bottom: 144px; }
+  .choice-page { padding-bottom: 144px; }
+  .summary-page { padding-bottom: 144px; }
+  .recommendation-page { padding-bottom: 144px; }
+  .t-action-bar { bottom: 144px; }
+  .tarot-reveal-overlay { padding-bottom: 76px; }
+}
+</style>
+</head>
+<body>
+<div id="app" class="app-shell">
+  <transition name="toast">
+    <div v-if="toastMessage" class="toast">{{ toastMessage }}</div>
+  </transition>
+
+  <!-- Status Bar -->
+  <div class="douyin-status">
+    <span>9:41</span>
+    <span class="status-icons">
+      <i class="fa-solid fa-signal"></i>
+      <i class="fa-solid fa-wifi"></i>
+      <span class="battery"></span>
+    </span>
+  </div>
+
+  <!-- Tab Nav -->
+  <div class="douyin-tabs">
+    <button class="icon-button" aria-label="菜单"><i class="fa-solid fa-bars"></i></button>
+    <div class="channel-tabs">
+      <span>团购</span><span>经验</span><span>北京</span><span>关注</span><span>商城</span><span class="active">推荐</span>
+    </div>
+    <button class="icon-button" aria-label="搜索"><i class="fa-solid fa-magnifying-glass"></i></button>
+  </div>
+
+  <!-- Page Viewport -->
+  <main class="page-viewport">
+    <transition name="page" mode="out-in">
+      <section :key="pageViewKey" class="page-shell">
+
+        <!-- ===== Page 1: Mood Select ===== -->
+        <div v-if="currentPage === 1" class="home-page">
+          <span class="soft-cloud" style="right:16px;top:100px;"></span>
+          <span class="soft-bubble" style="right:-10px;top:40px;"></span>
+          <span class="soft-spark" style="right:90px;top:130px;">✦</span>
+
+          <div class="hero-stack">
+            <div class="hero-kicker"><i class="fa-solid fa-wand-magic-sparkles"></i> MOODFEED · AI 心情引擎</div>
+            <h1 class="hero-title">你的情绪<br>值得被理解</h1>
+            <p class="hero-subtitle">选择此刻状态，刷到一张懂你的今日情绪卡。</p>
+          </div>
+
+          <section class="mood-grid" aria-label="选择当前情绪">
+            <button
+              v-for="emotion in emotions"
+              :key="emotion.id"
+              class="mood-card"
+              :class="{ selected: selectedEmotion && selectedEmotion.id === emotion.id }"
+              :style="{ '--card-grad': emotion.gradient, '--glow': emotion.glow }"
+              @click="selectEmotion(emotion)"
+            >
+              <span class="mood-emoji">{{ emotion.emoji }}</span>
+              <span class="mood-name">{{ emotion.name }}</span>
+              <span class="mood-desc">{{ emotion.desc }}</span>
+            </button>
+          </section>
+
+          <section class="feature-strip" aria-label="推荐类型">
+            <div><i class="fa-regular fa-book-open"></i>心灵故事</div>
+            <div><i class="fa-solid fa-burger"></i>暖胃美食</div>
+            <div><i class="fa-solid fa-clapperboard"></i>电影推荐</div>
+            <div><i class="fa-solid fa-person-running"></i>运动建议</div>
+          </section>
+
+          <button class="primary-cta" @click="startJourney">
+            {{ selectedMood ? '开始生成今日情绪卡' : '先选择一种心情' }}
+            <i class="fa-solid fa-arrow-right ml-2"></i>
+          </button>
+        </div>
+
+        <!-- ===== Page 2: Tarot GSAP ===== -->
+        <div v-if="currentPage === 2" class="tarot-immersive" ref="tarotContainerRef">
+          <!-- Background Bubbles -->
+          <div class="absolute inset-0 overflow-hidden pointer-events-none" style="z-index:1;">
+            <span class="soft-bubble" style="width:70px;height:70px;top:23%;left:8%;"></span>
+            <span class="soft-bubble" style="width:44px;height:44px;top:38%;right:10%;animation-delay:1.2s;"></span>
+            <span class="soft-bubble" style="width:90px;height:90px;top:58%;left:-18px;animation-delay:2.4s;"></span>
+            <span class="soft-bubble" style="width:34px;height:34px;top:76%;right:18%;animation-delay:1.8s;"></span>
+            <span class="soft-spark" style="top:18%;left:42%;">✦</span>
+            <span class="soft-spark" style="top:34%;right:26%;font-size:12px;animation-delay:1s;">✦</span>
+            <span class="soft-spark" style="top:62%;right:22%;animation-delay:.5s;">✦</span>
+            <span class="soft-spark" style="top:80%;left:55%;font-size:11px;animation-delay:1.8s;">✦</span>
+          </div>
+
+          <!-- Title -->
+          <div class="title-section">
+            <h2 class="main-title">塔罗<span class="number-shimmer">78</span>种旋转</h2>
+            <p class="subtitle">{{ tarotPhase }}</p>
+            <div class="tarot-indicators">
+              <div class="indicator"><span class="indicator-icon">✦</span><span>正位启示</span></div>
+              <div class="indicator"><span class="indicator-icon">↻</span><span>逆位觉察</span></div>
+              <div class="indicator"><span class="indicator-icon">✧</span><span>多维指引</span></div>
+            </div>
+          </div>
+
+          <!-- Shuffle overlay -->
+          <div class="t-shuffle-overlay" ref="tOverlayRef"></div>
+          <!-- Center ring -->
+          <div class="t-center-ring" ref="tCenterRingRef"></div>
+
+          <!-- 3D Scene -->
+          <div class="t-scene" ref="tSceneRef" @mousemove="onTarotMouseMove" @mouseleave="onTarotMouseLeave" @touchmove.prevent="onTarotTouchMove">
+            <div class="t-scene-inner" ref="tSceneInnerRef">
+              <!-- Pedestals -->
+              <div class="t-pedestal" style="width:108px;left:50%;top:54%;transform:translateX(-50%) translateZ(-30px);">
+                <div class="t-pedestal-top"></div>
+                <div class="t-pedestal-body" style="height:60px;"></div>
+                <div class="t-pedestal-base-ring" style="top:54px;"></div>
+                <div class="t-pedestal-bottom"></div>
+              </div>
+              <div class="t-pedestal" style="width:84px;left:14%;top:50%;transform:translateZ(-40px);">
+                <div class="t-pedestal-top"></div>
+                <div class="t-pedestal-body" style="height:46px;"></div>
+                <div class="t-pedestal-base-ring" style="top:40px;"></div>
+                <div class="t-pedestal-bottom"></div>
+              </div>
+              <div class="t-pedestal" style="width:90px;right:8%;top:62%;transform:translateZ(-20px);">
+                <div class="t-pedestal-top"></div>
+                <div class="t-pedestal-body" style="height:54px;"></div>
+                <div class="t-pedestal-base-ring" style="top:48px;"></div>
+                <div class="t-pedestal-bottom"></div>
+              </div>
+              <div class="t-pedestal" style="width:96px;left:28%;top:74%;transform:translateZ(-10px);">
+                <div class="t-pedestal-top"></div>
+                <div class="t-pedestal-body" style="height:42px;"></div>
+                <div class="t-pedestal-base-ring" style="top:36px;"></div>
+                <div class="t-pedestal-bottom"></div>
+              </div>
+              <div class="t-pedestal" style="width:82px;right:24%;top:80%;transform:translateZ(-25px);">
+                <div class="t-pedestal-top"></div>
+                <div class="t-pedestal-body" style="height:36px;"></div>
+                <div class="t-pedestal-base-ring" style="top:30px;"></div>
+                <div class="t-pedestal-bottom"></div>
+              </div>
+
+              <!-- Ghost card container -->
+              <div ref="tGhostContainerRef" class="absolute inset-0 pointer-events-none"></div>
+
+              <!-- Tarot cards -->
+              <div
+                v-for="(card, index) in tarotFullCards"
+                :key="card.id"
+                :ref="el => { if(el) tCardRefs[index] = el }"
+                class="t-card"
+                @click="!isShuffling && !tarotRevealed && startTarotShuffle()"
+              >
+                <div class="t-card-roman">{{ card.roman }}</div>
+                <div class="t-card-art">
+                  <div class="t-card-art-bg"></div>
+                  <span style="position:relative;z-index:1;">{{ card.icon }}</span>
+                </div>
+                <div class="t-card-name">{{ card.name }}</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Action Bar (shown before reveal) -->
+          <div class="t-action-bar" v-show="!tarotRevealed">
+            <div class="t-action-glass">
+              <div class="mini-deck">
+                <div></div><div></div><div>✦</div>
+              </div>
+              <div class="t-action-text">
+                <div class="t-action-title">探索全部78张牌</div>
+                <div class="t-action-sub">正逆位多角度解读</div>
+              </div>
+              <button class="t-explore-btn" @click="startTarotShuffle" :disabled="isShuffling">
+                {{ isShuffling ? '洗牌中…' : '开始探索 →' }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== Page 3: Choice ===== -->
+        <div v-if="currentPage === 3 && !isShowingRecommendation" class="choice-page">
+          <span class="soft-cloud" style="right:28px;top:40px;"></span>
+          <span class="soft-bubble" style="right:-18px;top:100px;"></span>
+
+          <section class="warm-hero">
+            <div class="section-kicker">STEP 03 · CHOOSE</div>
+            <h2 class="section-title">选择治愈方案</h2>
+            <p class="section-sub">一句话治愈心灵，温暖每个瞬间。</p>
+          </section>
+
+          <article class="warm-quote-card">{{ currentWarmQuote }}</article>
+
+          <section class="choice-panel">
+            <div class="section-kicker">CHOOSE · 可多选</div>
+            <div class="choice-grid">
+              <button
+                v-for="option in healingOptions"
+                :key="option.key"
+                class="choice-card"
+                :class="{ selected: selectedHealingOptions.includes(option.key) }"
+                @click="toggleHealingOption(option.key)"
+              >
+                <span v-if="selectedHealingOptions.includes(option.key)" class="check"><i class="fa-solid fa-check"></i></span>
+                <span class="choice-icon"><i :class="option.icon"></i></span>
+                <h3>{{ option.title }}</h3>
+                <p>{{ option.desc }}</p>
+              </button>
+            </div>
+          </section>
+        </div>
+
+        <!-- ===== Page 3: Recommendations ===== -->
+        <div v-if="currentPage === 3 && isShowingRecommendation" class="recommendation-page">
+          <span class="soft-cloud" style="right:20px;top:50px;"></span>
+          <span class="soft-bubble" style="right:-16px;top:110px;"></span>
+
+          <template v-if="currentRecommendationKey === 'movies'">
+            <header class="rec-header">
+              <div class="section-kicker">★ STEP 04 · NOW PLAYING</div>
+              <h2>精神<em>避风港</em></h2>
+              <p>躲进光影里，让心慢下来。</p>
+            </header>
+            <article v-for="item in recommendationDetails.movies.items" :key="item.title" class="rec-card movie-rec-card">
+              <div class="movie-poster" :style="{ '--poster': item.poster }">{{ item.posterText }}</div>
+              <div class="movie-info">
+                <h3>{{ item.title }}</h3>
+                <div class="meta-line"><span>{{ item.year }}</span><span class="stars">{{ item.stars }}</span><span>{{ item.score }}</span></div>
+                <p>{{ item.desc }}</p>
+                <p class="movie-quote">"{{ item.reason }}"</p>
+              </div>
+            </article>
+          </template>
+
+          <template v-else-if="currentRecommendationKey === 'sports'">
+            <header class="rec-header">
+              <div class="section-kicker">STEP 04 · 元气唤醒</div>
+              <h2>用<em>身体</em>抚平今天</h2>
+              <p>深夜疲惫优先 · 低强度恢复。</p>
+            </header>
+            <article v-for="item in recommendationDetails.sports.items" :key="item.title" class="rec-card sport-rec-card">
+              <div class="sport-illust">{{ item.emoji }}</div>
+              <div class="sport-info">
+                <h3>{{ item.title }}</h3>
+                <div class="meta-line">
+                  <span><i class="fa-solid fa-clock"></i> {{ item.duration }}</span>
+                  <span><i class="fa-solid fa-gauge-simple-high"></i> {{ item.level }}</span>
+                  <span><i class="fa-solid fa-fire"></i> {{ item.kcal }}</span>
+                </div>
+                <p>{{ item.desc }}</p>
+                <span class="mini-pill"><i :class="item.btnIcon"></i> {{ item.btn }}</span>
+              </div>
+            </article>
+          </template>
+
+          <template v-else-if="currentRecommendationKey === 'food'">
+            <header class="rec-header">
+              <div class="section-kicker">STEP 04 · WARM FOOD</div>
+              <h2>今晚，<em>吃这两家</em></h2>
+              <p>1.2km · 今日天气 · 空虚友好。</p>
+            </header>
+            <article v-for="item in recommendationDetails.food.items" :key="item.title" class="rec-card food-rec-card">
+              <div class="food-image" :style="{ '--food-bg': item.bg }">
+                <span class="food-badge left">📍 {{ item.distance }}</span>
+                <span class="food-badge right">★ {{ item.rating }}</span>
+                {{ item.emoji }}
+              </div>
+              <div class="food-info">
+                <h3>{{ item.title }}</h3>
+                <span class="mini-pill">{{ item.address }}</span>
+                <p>本质：{{ item.desc }}</p>
+                <p>✨ {{ item.reason }}</p>
+              </div>
+            </article>
+          </template>
+
+          <template v-else>
+            <header class="rec-header">
+              <div class="section-kicker">♪ STEP 04 · MUSIC THERAPY</div>
+              <h2>音乐<em>漫游</em></h2>
+              <p>让旋律治愈心灵，让音乐陪伴生活。</p>
+            </header>
+            <article v-for="item in recommendationDetails.music.items" :key="item.title" class="rec-card music-rec-card">
+              <div class="music-cover">{{ item.emoji }}</div>
+              <div class="music-info">
+                <h3>{{ item.title }}</h3>
+                <div class="meta-line"><span>{{ item.artist }}</span><span>{{ item.vibe }}</span></div>
+                <p>{{ item.desc }}</p>
+                <div class="music-player"><i class="fa-solid fa-play"></i><span>去听听</span></div>
+              </div>
+            </article>
+          </template>
+        </div>
+
+        <!-- ===== Page 4: Summary ===== -->
+        <div v-if="currentPage === 4" class="summary-page">
+          <span class="soft-bubble" style="right:16px;top:44px;"></span>
+          <span class="soft-spark" style="left:58px;top:70px;">✦</span>
+          <span class="soft-spark" style="right:92px;top:96px;animation-delay:1s;">✦</span>
+
+          <div class="summary-face">{{ selectedEmotion ? selectedEmotion.emoji : '😊' }}</div>
+          <div class="summary-mood-pill">✨ {{ summaryMoodText }} ✨</div>
+
+          <section class="summary-card">
+            <h2>✨ 今日情绪治愈卡 ✨</h2>
+            <div class="summary-meta"><i class="fa-solid fa-location-dot"></i> 苏州 · 阴雨 · 22°C</div>
+            <div class="summary-divider"></div>
+
+            <article class="summary-quote">
+              <div class="summary-quote-icon">💗</div>
+              <div>
+                <b>✦ 暖心话</b>
+                <p>{{ currentWarmQuote }}</p>
+              </div>
+            </article>
+
+            <div class="summary-list">
+              <div v-for="item in summaryItems" :key="item.key" class="summary-row">
+                <div class="summary-row-icon"><i :class="item.icon"></i></div>
+                <div><b>{{ item.label }}</b><span>{{ item.value }}</span></div>
+                <i class="fa-solid fa-chevron-right" style="color:#a06d38;"></i>
+              </div>
+              <div class="summary-row">
+                <div class="summary-row-icon"><i class="fa-solid fa-star"></i></div>
+                <div><b>今日塔罗</b><span>{{ revealedTarotName }}</span></div>
+                <i class="fa-solid fa-chevron-right" style="color:#a06d38;"></i>
+              </div>
+            </div>
+          </section>
+
+          <div class="summary-actions">
+            <button @click="resetDemo"><i class="fa-solid fa-rotate-right"></i> 再来一次</button>
+            <button class="share"><i class="fa-solid fa-share-nodes"></i> 分享给朋友</button>
+          </div>
+        </div>
+
+      </section>
+    </transition>
+  </main>
+
+  <!-- Tarot Reveal Panel (in app-shell layer, z-index 85) -->
+  <div class="tarot-reveal-overlay" ref="tarotRevealPanelRef">
+    <div v-if="tarotSelectedCard">
+      <div class="t-reveal-handle"></div>
+      <div class="t-reveal-label">— 你 的 今 日 之 牌 —</div>
+      <div class="t-reveal-name">{{ tarotSelectedCard.name }}</div>
+      <div class="t-reveal-en">{{ tarotSelectedCard.englishName }} · {{ tarotSelectedCard.roman }}</div>
+      <div class="t-reveal-tags">
+        <span class="t-reveal-tag">{{ tarotSelectedCard.upright }}</span>
+        <span class="t-reveal-tag">{{ tarotSelectedCard.reversed }}</span>
+      </div>
+      <p class="t-reveal-meaning">{{ tarotSelectedCard.meaning }}</p>
+      <div class="t-reveal-actions">
+        <button class="t-reveal-btn-sec" @click="resetTarotShuffle">再抽一张 ↻</button>
+        <button class="t-reveal-btn-pri" @click="nextPage">下一步 →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Progress / Navigation -->
+  <div v-if="currentPage >= 1 && currentPage <= 4" class="feed-progress" :class="{ 'hidden-bar': currentPage === 2 && tarotRevealed }">
+    <button class="feed-btn back" :disabled="currentPage === 1" @click="prevPage">
+      <i class="fa-solid fa-arrow-left"></i>
+    </button>
+    <div class="dot-progress">
+      <span v-for="p in 4" :key="p" class="dot" :class="{ active: p === currentPage, passed: p < currentPage }"></span>
+    </div>
+    <button class="feed-btn" @click="nextPage">
+      {{ nextButtonLabel }}
+      <i class="fa-solid fa-arrow-right"></i>
+    </button>
+  </div>
+
+  <!-- Bottom Tabbar -->
+  <nav class="tiktok-tabbar" aria-label="底部导航">
+    <div class="home"><i class="fa-solid fa-house"></i><span>首页</span></div>
+    <div><i class="fa-regular fa-user-group"></i><span>朋友</span></div>
+    <div><span class="plus"><i class="fa-solid fa-plus"></i></span></div>
+    <div><i class="fa-regular fa-message"></i><span>消息</span></div>
+    <div><i class="fa-regular fa-user"></i><span>我</span></div>
+  </nav>
+</div>
+
+<script>
+const { createApp, ref, computed, watch, nextTick, onMounted } = Vue;
+
+createApp({
+  setup() {
+    // ===== Page State =====
+    const currentPage = ref(1);
+    const selectedMood = ref("");
+    const selectedEmotion = ref(null);
+    const toastMessage = ref("");
+    const selectedHealingOptions = ref([]);
+    const recommendationQueue = ref([]);
+    const recommendationIndex = ref(0);
+    const isShowingRecommendation = ref(false);
+
+    // ===== Mood Emotions =====
+    const emotions = ref([
+      { id: 1, name: "极致上头", desc: "遇到好剧 多巴胺狂飙", emoji: "🤩", color: "#FFB22C", gradient: "linear-gradient(145deg, #fff5c8 0%, #ffd16a 52%, #f19a2e 100%)", glow: "rgba(255, 178, 44, 0.72)" },
+      { id: 2, name: "顶级松弛", desc: "平静躺赢 感受慢节奏", emoji: "🌿", color: "#7DD3A8", gradient: "linear-gradient(145deg, #f5ffe6 0%, #cde7b7 54%, #89bc7a 100%)", glow: "rgba(125, 211, 168, 0.70)" },
+      { id: 3, name: "满血复活", desc: "充满能量 大干一场", emoji: "🔥", color: "#FF7A59", gradient: "linear-gradient(145deg, #ffe8d8 0%, #ffad83 55%, #ef704d 100%)", glow: "rgba(255, 122, 89, 0.72)" },
+      { id: 4, name: "深夜 Emo", desc: "难过疲惫 需要安慰", emoji: "🌙", color: "#6FA8FF", gradient: "linear-gradient(145deg, #eff5ff 0%, #b5c5d7 54%, #7c899b 100%)", glow: "rgba(111, 168, 255, 0.68)" },
+      { id: 5, name: "严重内耗", desc: "想太多 焦虑 脑子打架", emoji: "🌀", color: "#B89EFF", gradient: "linear-gradient(145deg, #fff3e5 0%, #d9b98b 55%, #a87847 100%)", glow: "rgba(184, 158, 255, 0.70)" },
+      { id: 6, name: "电量告急", desc: "身心快撑不住 需要充电", emoji: "🔋", color: "#8CB9D9", gradient: "linear-gradient(145deg, #fff8e8 0%, #e3c58f 54%, #b78b4f 100%)", glow: "rgba(140, 185, 217, 0.68)" },
+      { id: 7, name: "美丽发疯", desc: "追剧无法理 直接发疯", emoji: "💥", color: "#FF72B5", gradient: "linear-gradient(145deg, #ffe9dc 0%, #ffb28c 55%, #ee7b57 100%)", glow: "rgba(255, 114, 181, 0.72)" },
+      { id: 8, name: "灵魂出窍", desc: "发呆 空白 不知道干嘛", emoji: "☁️", color: "#C9B8FF", gradient: "linear-gradient(145deg, #fff8ef 0%, #dfd1c0 55%, #ada397 100%)", glow: "rgba(201, 184, 255, 0.68)" },
+      { id: 9, name: "前排吃瓜", desc: "保持乐观 做瓜永子", emoji: "🍉", color: "#FF5E6C", gradient: "linear-gradient(145deg, #ffe4dd 0%, #ffb986 55%, #e99252 100%)", glow: "rgba(255, 94, 108, 0.72)" }
+    ]);
+
+    // ===== Tarot — Full 10-card GSAP deck =====
+    const tarotFullCards = ref([
+      { id: 1,  roman: '0',      name: '愚者',   englishName: 'THE FOOL',           upright: '正位 · 新的开始', reversed: '逆位 · 鲁莽冒险', icon: '🌅', meaning: '不要害怕未知，今天适合打破常规，去尝试一件你一直想做却没敢做的小事。世界正悄悄向你敞开。' },
+      { id: 2,  roman: 'I',      name: '魔术师', englishName: 'THE MAGICIAN',       upright: '正位 · 创造力',   reversed: '逆位 · 资源浪费', icon: '🎩', meaning: '你拥有所需的一切工具。把那个搁置已久的想法重新拿出来，今天就是动手实现它的好日子。' },
+      { id: 3,  roman: 'II',     name: '女祭司', englishName: 'THE HIGH PRIESTESS', upright: '正位 · 直觉洞察', reversed: '逆位 · 隐藏真相', icon: '🌙', meaning: '答案就在你的内心深处。安静下来，相信你第一秒的直觉，那是宇宙对你的悄悄话。' },
+      { id: 4,  roman: 'III',    name: '女皇',   englishName: 'THE EMPRESS',        upright: '正位 · 丰盛滋养', reversed: '逆位 · 过度依赖', icon: '🌸', meaning: '允许自己被善待，也温柔地对待身边的人和事。丰盛会以你意想不到的方式悄然到来。' },
+      { id: 5,  roman: 'IV',     name: '皇帝',   englishName: 'THE EMPEROR',        upright: '正位 · 权威稳定', reversed: '逆位 · 控制僵化', icon: '👑', meaning: '为自己的生活划定清晰的边界。稳定不是束缚，而是让心自由飞翔的地基。' },
+      { id: 6,  roman: 'VI',     name: '恋人',   englishName: 'THE LOVERS',         upright: '正位 · 爱情选择', reversed: '逆位 · 关系失衡', icon: '💞', meaning: '面前有一个重要的选择，听从内心的声音，选那个能让你成为更好自己的人或事。' },
+      { id: 7,  roman: 'VIII',   name: '力量',   englishName: 'THE STRENGTH',       upright: '正位 · 内在力量', reversed: '逆位 · 自我怀疑', icon: '🦁', meaning: '真正的力量是温柔的坚持。今天面对挑战时，用耐心代替对抗，你会比想象中更有力量。' },
+      { id: 8,  roman: 'IX',     name: '隐士',   englishName: 'THE HERMIT',         upright: '正位 · 内在智慧', reversed: '逆位 · 孤立封闭', icon: '🏮', meaning: '今天给自己留一段独处的时间。在安静里，你会听见那些平时被噪音掩盖的真实需求。' },
+      { id: 9,  roman: 'XVII',   name: '星辰',   englishName: 'THE STAR',           upright: '正位 · 希望疗愈', reversed: '逆位 · 失去信心', icon: '⭐', meaning: '代表内在的修复力。你正在悄悄好起来，不需要逼自己跑得太快，每一步都算数。' },
+      { id: 10, roman: 'XVIII',  name: '月亮',   englishName: 'THE MOON',           upright: '正位 · 直觉探索', reversed: '逆位 · 迷茫困惑', icon: '🌝', meaning: '迷雾终将散去。允许自己暂时看不清，黑夜里走过的路，月光都会替你记得。' },
+    ]);
+
+    // ===== Tarot GSAP Refs & State =====
+    const tCardRefs = ref([]);
+    const tSceneRef = ref(null);
+    const tSceneInnerRef = ref(null);
+    const tarotRevealPanelRef = ref(null);
+    const tGhostContainerRef = ref(null);
+    const tCenterRingRef = ref(null);
+    const tOverlayRef = ref(null);
+    const tarotContainerRef = ref(null);
+    const isShuffling = ref(false);
+    const tarotRevealed = ref(false);
+    const tarotSelectedCard = ref(null);
+    const revealedCard = ref(null); // index, kept for compatibility
+
+    let breathingTweens = [];
+    let shuffleTimeline = null;
+
+    const tarotCardPositions = [
+      { x: 50, y: 32, z: 25, rot: -6,  rotY: -5 },
+      { x: 22, y: 38, z: 10, rot: -16, rotY: 8  },
+      { x: 78, y: 36, z: 15, rot: 14,  rotY: -10},
+      { x: 38, y: 50, z: 30, rot: -4,  rotY: 3  },
+      { x: 66, y: 50, z: 20, rot: 8,   rotY: -4 },
+      { x: 14, y: 62, z: 5,  rot: -18, rotY: 12 },
+      { x: 86, y: 60, z: 12, rot: 18,  rotY: -12},
+      { x: 30, y: 75, z: 18, rot: -10, rotY: 6  },
+      { x: 50, y: 78, z: 35, rot: 2,   rotY: 0  },
+      { x: 72, y: 73, z: 22, rot: 12,  rotY: -7 },
+    ];
+
+    function setTarotInitialPositions() {
+      const scene = tSceneRef.value;
+      if (!scene) return;
+      const rect = scene.getBoundingClientRect();
+      tCardRefs.value.forEach((el, i) => {
+        if (!el) return;
+        const pos = tarotCardPositions[i];
+        const x = (pos.x / 100) * rect.width - 39;
+        const y = (pos.y / 100) * rect.height - 58;
+        gsap.set(el, {
+          x, y,
+          z: pos.z,
+          rotationZ: pos.rot,
+          rotationY: pos.rotY,
+          rotationX: 0,
+          opacity: 1,
+          scale: 1,
+          transformOrigin: '50% 50%',
+          zIndex: 50 + Math.floor(pos.z),
+        });
+      });
+    }
+
+    function startTarotBreathing() {
+      stopTarotBreathing();
+      tCardRefs.value.forEach((el) => {
+        if (!el) return;
+        const tw = gsap.to(el, {
+          y: '+=' + (8 + Math.random() * 6),
+          rotationZ: '+=' + (Math.random() * 4 - 2),
+          duration: 2 + Math.random() * 1.5,
+          yoyo: true,
+          repeat: -1,
+          ease: 'sine.inOut',
+          delay: Math.random() * 1.5,
+        });
+        breathingTweens.push(tw);
+      });
+    }
+
+    function stopTarotBreathing() {
+      breathingTweens.forEach(t => t.kill());
+      breathingTweens = [];
+    }
+
+    function onTarotMouseMove(e) {
+      if (isShuffling.value || tarotRevealed.value) return;
+      const scene = tSceneRef.value;
+      if (!scene) return;
+      const rect = scene.getBoundingClientRect();
+      const x = (e.clientX - rect.left) / rect.width - 0.5;
+      const y = (e.clientY - rect.top) / rect.height - 0.5;
+      gsap.to(tSceneInnerRef.value, { rotationY: x * 8, rotationX: -y * 6, duration: 0.6, ease: 'power2.out' });
+    }
+
+    function onTarotTouchMove(e) {
+      if (isShuffling.value || tarotRevealed.value) return;
+      const t = e.touches[0];
+      if (!t || !tSceneRef.value) return;
+      const rect = tSceneRef.value.getBoundingClientRect();
+      const x = (t.clientX - rect.left) / rect.width - 0.5;
+      const y = (t.clientY - rect.top) / rect.height - 0.5;
+      gsap.to(tSceneInnerRef.value, { rotationY: x * 8, rotationX: -y * 6, duration: 0.4, ease: 'power2.out' });
+    }
+
+    function onTarotMouseLeave() {
+      if (!tSceneInnerRef.value) return;
+      gsap.to(tSceneInnerRef.value, { rotationY: 0, rotationX: 0, duration: 0.8, ease: 'power2.out' });
+    }
+
+    function spawnGhostCards() {
+      const container = tGhostContainerRef.value;
+      const scene = tSceneRef.value;
+      if (!container || !scene) return;
+      const rect = scene.getBoundingClientRect();
+      const cx = rect.width / 2;
+      const cy = rect.height * 0.45;
+
+      for (let i = 0; i < 50; i++) {
+        const g = document.createElement('div');
+        g.className = 't-ghost-card';
+        container.appendChild(g);
+        const angle = Math.random() * Math.PI * 2;
+        const radius = 40 + Math.random() * 80;
+        const targetX = cx + Math.cos(angle) * radius - 30;
+        const targetY = cy + Math.sin(angle) * radius * 0.4 - 44;
+        const delay = Math.random() * 1.2;
+
+        gsap.set(g, { x: cx - 30, y: cy - 44, rotationY: Math.random() * 360, rotationZ: Math.random() * 60 - 30, scale: 0.5, opacity: 0 });
+        gsap.timeline({ delay: 0.4 + delay, onComplete: () => g.remove() })
+          .to(g, { x: targetX, y: targetY, opacity: 0.7, scale: 1, duration: 0.25, ease: 'power2.out' })
+          .to(g, { rotationY: '+=720', rotationZ: '+=360', x: cx + Math.cos(angle + Math.PI * 2) * radius * 1.2 - 30, y: cy + Math.sin(angle + Math.PI * 2) * radius * 0.4 - 44, duration: 0.9, ease: 'power1.inOut' })
+          .to(g, { opacity: 0, scale: 0.4, duration: 0.3, ease: 'power2.in' });
+      }
+    }
+
+    function startTarotShuffle() {
+      if (isShuffling.value || tarotRevealed.value) return;
+      isShuffling.value = true;
+      stopTarotBreathing();
+      onTarotMouseLeave();
+
+      const cards = tCardRefs.value.filter(el => el);
+      const scene = tSceneRef.value;
+      if (!scene || !cards.length) return;
+      const rect = scene.getBoundingClientRect();
+      const cx = rect.width / 2 - 39;
+      const cy = rect.height * 0.45 - 58;
+
+      const selectedIndex = Math.floor(Math.random() * cards.length);
+      tarotSelectedCard.value = tarotFullCards.value[selectedIndex];
+
+      gsap.to(tOverlayRef.value, { opacity: 1, duration: 0.6, ease: 'power2.out' });
+      gsap.to(tCenterRingRef.value, { opacity: 1, rotation: 360, duration: 1.8, ease: 'power2.inOut' });
+
+      shuffleTimeline = gsap.timeline({
+        onComplete: () => {
+          gsap.to(tCenterRingRef.value, { opacity: 0, duration: 0.4 });
+          gsap.to(tOverlayRef.value, { opacity: 0, duration: 0.4 });
+          isShuffling.value = false;
+          revealedCard.value = selectedIndex;
+          showTarotReveal();
+        }
+      });
+
+      // Phase 1: converge
+      cards.forEach((el, i) => {
+        shuffleTimeline.to(el, { x: cx, y: cy, rotationZ: 0, rotationY: 0, z: 0, scale: 0.85, duration: 0.5, ease: 'power3.inOut', delay: i * 0.015 }, 0);
+      });
+
+      shuffleTimeline.add(() => spawnGhostCards(), 0.4);
+
+      // Phase 2: ring
+      cards.forEach((el, i) => {
+        const angle = (360 / cards.length) * i;
+        const rad = angle * Math.PI / 180;
+        shuffleTimeline.to(el, { x: cx + Math.cos(rad) * 70, y: cy + Math.sin(rad) * 70 * 0.45, rotationY: angle, rotationZ: 0, z: Math.sin(rad) * 30, scale: 1, duration: 0.5, ease: 'power2.out' }, 0.6);
+      });
+
+      // Phase 2b: spin ring
+      shuffleTimeline.to({}, {
+        duration: 1.2,
+        onUpdate: function() {
+          const progress = this.progress();
+          const spin = progress * progress * 1080;
+          cards.forEach((el, i) => {
+            const angle = (360 / cards.length) * i + spin;
+            const rad = angle * Math.PI / 180;
+            const ringR = 70 + Math.sin(progress * Math.PI * 4 + i) * 10;
+            gsap.set(el, {
+              x: cx + Math.cos(rad) * ringR,
+              y: cy + Math.sin(rad) * ringR * 0.45,
+              z: Math.sin(rad) * 40,
+              rotationY: angle,
+              zIndex: 50 + Math.floor(Math.sin(rad) * 40),
+            });
+          });
+        }
+      }, 1.1);
+
+      // Phase 3: reveal
+      cards.forEach((el, i) => {
+        if (i === selectedIndex) {
+          shuffleTimeline.to(el, {
+            x: cx, y: cy - 20, z: 100,
+            rotationY: 0, rotationZ: 0, rotationX: 0,
+            scale: 1.7, duration: 0.9, ease: 'back.out(1.4)', zIndex: 200,
+            onStart: () => el.classList.add('t-card-selected'),
+          }, 2.3);
+        } else {
+          const angle = (360 / cards.length) * i + 720;
+          const rad = angle * Math.PI / 180;
+          shuffleTimeline.to(el, {
+            x: cx + Math.cos(rad) * 500,
+            y: cy + Math.sin(rad) * 350,
+            opacity: 0, scale: 0.3,
+            rotationZ: '+=' + (Math.random() * 540 - 270),
+            duration: 0.7, ease: 'power2.in',
+          }, 2.3);
+        }
+      });
+    }
+
+    function showTarotReveal() {
+      tarotRevealed.value = true;
+      nextTick(() => {
+        if (tarotRevealPanelRef.value) {
+          gsap.fromTo(tarotRevealPanelRef.value,
+            { y: '100%' },
+            { y: 0, duration: 0.8, ease: 'power3.out', delay: 0.1 }
+          );
+        }
+      });
+    }
+
+    function resetTarotShuffle() {
+      const panel = tarotRevealPanelRef.value;
+      const doReset = () => {
+        tarotRevealed.value = false;
+        tarotSelectedCard.value = null;
+        revealedCard.value = null;
+        tCardRefs.value.forEach(el => { if (el) el.classList.remove('t-card-selected'); });
+        setTimeout(() => {
+          setTarotInitialPositions();
+          startTarotBreathing();
+        }, 100);
+      };
+      if (panel) {
+        gsap.to(panel, { y: '100%', duration: 0.45, ease: 'power2.in', onComplete: doReset });
+      } else {
+        doReset();
+      }
+    }
+
+    // Watch page 2 mount → init tarot positions
+    watch(currentPage, (val, old) => {
+      if (val === 2) {
+        nextTick(() => {
+          setTimeout(() => {
+            tCardRefs.value = tCardRefs.value.filter(Boolean);
+            setTarotInitialPositions();
+            startTarotBreathing();
+          }, 100);
+        });
+      }
+      // If leaving page 2, kill all animations and reset state
+      if (old === 2 && val !== 2) {
+        stopTarotBreathing();
+        if (shuffleTimeline) { shuffleTimeline.kill(); shuffleTimeline = null; }
+        gsap.killTweensOf(tSceneInnerRef.value);
+        gsap.killTweensOf(tOverlayRef.value);
+        gsap.killTweensOf(tCenterRingRef.value);
+        tCardRefs.value.forEach(el => { if (el) { gsap.killTweensOf(el); el.classList.remove('t-card-selected'); } });
+        isShuffling.value = false;
+        tarotRevealed.value = false;
+        tarotSelectedCard.value = null;
+        revealedCard.value = null;
+        if (tarotRevealPanelRef.value) {
+          gsap.set(tarotRevealPanelRef.value, { y: '100%' });
+        }
+      }
+    });
+
+    // Reposition cards on resize when on page 2
+    if (typeof window !== 'undefined') {
+      window.addEventListener('resize', () => {
+        if (currentPage.value === 2 && !isShuffling.value && !tarotRevealed.value) {
+          setTarotInitialPositions();
+        }
+      });
+    }
+
+    // ===== Healing Options =====
+    const healingOptions = ref([
+      { key: "movies", title: "电影", desc: "光影治愈心灵，故事温暖人生", icon: "fa-solid fa-clapperboard" },
+      { key: "music",  title: "音乐", desc: "旋律抚平情绪，让心情随乐起舞", icon: "fa-solid fa-music" },
+      { key: "sports", title: "体育", desc: "运动释放压力，活力点亮生活", icon: "fa-solid fa-person-running" },
+      { key: "food",   title: "美食", desc: "美味治愈心情，幸福就在舌尖", icon: "fa-solid fa-burger" }
+    ]);
+
+    const warmQuotes = ref({
+      "极致上头": "开心就让它跳起来吧！你值得拥有这种闪闪发亮的好心情。",
+      "顶级松弛": "不用急着证明什么，能安稳地享受当下，本身就是一种厉害。",
+      "满血复活": "今天的能量正在回到你身上，慢慢来，也可以很有力量。",
+      "深夜 Emo": "生活已经很不容易了，能把自己照顾好，已经是一种超能力啦！",
+      "严重内耗": "停止思考，去感受风。你不需要对所有事情都有答案。",
+      "电量告急": "先别硬撑，允许自己充一会儿电，休息不是退步，是恢复。",
+      "美丽发疯": "你不需要一直冷静，偶尔脆弱、偶尔爆炸，也是在保护自己。",
+      "灵魂出窍": "空白不是坏事，那是大脑在帮你把世界调成静音。",
+      "前排吃瓜": "保持一点好奇和轻松，今天就把快乐放在第一排。",
+      default: "今天也要好好爱自己呀，每一个努力的瞬间都值得被温柔以待。"
+    });
+
+    const recommendationDetails = ref({
+      movies: {
+        label: "电影", summary: "《天使爱美丽》", icon: "fa-solid fa-clapperboard",
+        items: [
+          { title: "《天使爱美丽》", year: "2001", stars: "★★★★☆", score: "8.7 / 10", posterText: "《天使爱美丽》", poster: "linear-gradient(145deg, #c72f46, #86202f)", desc: "一个关于细小善意、生活奇遇和重新拥抱世界的温柔故事。", reason: "它适合把注意力从消耗里轻轻拉回来，重新看见生活里那些微小但真实存在的善意。" },
+          { title: "《海街日记》", year: "2015", stars: "★★★★☆", score: "8.8 / 10", posterText: "《海街日记》", poster: "linear-gradient(145deg, #72b7dc, #0e4d73)", desc: "像海风一样慢慢吹过心口的日常故事，适合在疲惫时安静恢复。", reason: "它不催你变好，只是陪你把生活一点点过回温柔的样子。" }
+        ]
+      },
+      music: {
+        label: "音乐", summary: "Lemon - 米津玄师", icon: "fa-solid fa-music",
+        items: [
+          { title: "Lemon", artist: "米津玄师", vibe: "柔和回弹", emoji: "🍋", desc: "旋律像一束缓慢的光，把心里拧紧的地方慢慢松开。" },
+          { title: "雨夜 Lo-fi", artist: "MoodFeed Pick", vibe: "低噪陪伴", emoji: "🌧️", desc: "适合把脑内噪音调小，给自己一个不会被打扰的角落。" }
+        ]
+      },
+      sports: {
+        label: "运动", summary: "睡前 5 分钟婴儿式瑜伽拉伸", icon: "fa-solid fa-person-running",
+        items: [
+          { title: "睡前 5 分钟婴儿式瑜伽拉伸", duration: "15 分钟", level: "低强度", kcal: "35 kcal", emoji: "🧘", btn: "今晚推荐", btnIcon: "fa-solid fa-star", desc: "铺一张垫子或坐在床边，保持婴儿式 60 秒，缓慢呼吸 5 次，轻轻伸展肩颈，对自己说：我已经做得够好了。" },
+          { title: "日间轻有氧", duration: "25 分钟", level: "中等", kcal: "180 kcal", emoji: "🏃", btn: "明日计划", btnIcon: "fa-regular fa-calendar", desc: "慢跑 + 间歇拉伸，让心肺激活，恢复活力。明日推荐，给今天的自己少一点压力。" }
+        ]
+      },
+      food: {
+        label: "美食", summary: "街角热汤面", icon: "fa-solid fa-bowl-food",
+        items: [
+          { title: "街角热汤面", distance: "1.2km", rating: "4.8", emoji: "🍜", address: "苏州市姑苏区平江路", bg: "linear-gradient(145deg, #ffd6a6, #f6a866)", desc: "熟悉却安稳的热食，适合把心里的褶皱慢慢抚平。", reason: "热汤会先安抚身体，身体安定下来以后，心里的结也会松开一点。" },
+          { title: "平江路暖灯茶室", distance: "1.2km", rating: "4.8", emoji: "🍲", address: "苏州市姑苏区平江路", bg: "linear-gradient(145deg, #ffb394, #ed765d)", desc: "一碗微甜热饮配软糯点心，给情绪一点温柔的缓冲。", reason: "不用立刻满血复活，先吃点热的，慢慢回到自己身边。" }
+        ]
+      }
+    });
+
+    // ===== Computed =====
+    const currentWarmQuote = computed(() => warmQuotes.value[selectedMood.value] || warmQuotes.value.default);
+    const currentRecommendationKey = computed(() => recommendationQueue.value[recommendationIndex.value] || "");
+
+    const pageViewKey = computed(() => {
+      if (currentPage.value === 3 && isShowingRecommendation.value) return "p3-" + currentRecommendationKey.value;
+      return "p" + currentPage.value + "-" + (isShowingRecommendation.value ? "rec" : "base");
+    });
+
+    const revealedTarotName = computed(() => {
+      if (!tarotSelectedCard.value) return "星辰 · 希望疗愈";
+      return tarotSelectedCard.value.name + " · " + tarotSelectedCard.value.upright.replace("正位 · ", "");
+    });
+
+    const tarotPhase = computed(() => {
+      if (isShuffling.value) return "能量正在旋转，等一张牌靠近你";
+      if (tarotRevealed.value) return "你的今日之牌已揭晓";
+      return "探索不同角度的你 ✦";
+    });
+
+    const summaryMoodText = computed(() => {
+      if (selectedMood.value === "极致上头") return "开心得跳起来！";
+      if (selectedMood.value === "深夜 Emo") return "今晚也被温柔接住";
+      if (selectedMood.value === "严重内耗") return "脑子终于安静一点";
+      return (selectedMood.value || "今天") + "，也值得被理解";
+    });
+
+    const nextButtonLabel = computed(() => {
+      if (currentPage.value === 1) return selectedMood.value ? "开始" : "选心情";
+      if (currentPage.value === 2) {
+        if (isShuffling.value) return "洗牌中…";
+        return tarotRevealed.value ? "下一步" : "开始探索";
+      }
+      if (currentPage.value === 3 && !isShowingRecommendation.value) return "生成";
+      if (currentPage.value === 3 && isShowingRecommendation.value) {
+        return recommendationIndex.value < recommendationQueue.value.length - 1 ? "下一个" : "治愈卡";
+      }
+      return "完成";
+    });
+
+    const summaryItems = computed(() => recommendationQueue.value.map(key => ({
+      key,
+      label: recommendationDetails.value[key].label,
+      value: recommendationDetails.value[key].summary,
+      icon: recommendationDetails.value[key].icon
+    })));
+
+    // ===== Toast =====
+    let toastTimer = null;
+    const showToast = (msg) => {
+      toastMessage.value = msg;
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toastMessage.value = ""; }, 1800);
+    };
+
+    // ===== Navigation =====
+    const selectEmotion = (emotion) => {
+      selectedEmotion.value = emotion;
+      selectedMood.value = emotion.name;
+    };
+
+    const startJourney = () => {
+      if (!selectedEmotion.value) { showToast("先选择一种此刻的情绪"); return; }
+      currentPage.value = 2;
+    };
+
+    const toggleHealingOption = (key) => {
+      if (selectedHealingOptions.value.includes(key)) {
+        selectedHealingOptions.value = selectedHealingOptions.value.filter(k => k !== key);
+      } else {
+        selectedHealingOptions.value = [...selectedHealingOptions.value, key];
+      }
+    };
+
+    const startRecommendations = () => {
+      if (!selectedHealingOptions.value.length) { showToast("至少选择一种治愈方案"); return; }
+      const order = ["movies", "music", "sports", "food"];
+      recommendationQueue.value = order.filter(k => selectedHealingOptions.value.includes(k));
+      recommendationIndex.value = 0;
+      isShowingRecommendation.value = true;
+    };
+
+    const nextRecommendationStep = () => {
+      if (recommendationIndex.value < recommendationQueue.value.length - 1) {
+        recommendationIndex.value += 1;
+      } else {
+        currentPage.value = 4;
+      }
+    };
+
+    const nextPage = () => {
+      if (currentPage.value === 1) return startJourney();
+      if (currentPage.value === 2) {
+        if (isShuffling.value) return;
+        if (!tarotRevealed.value) {
+          startTarotShuffle();
+          return;
+        }
+        // Close reveal panel then go to page 3
+        const panel = tarotRevealPanelRef.value;
+        const go = () => {
+          tarotRevealed.value = false;
+          currentPage.value = 3;
+        };
+        if (panel) {
+          gsap.to(panel, { y: '100%', duration: 0.35, ease: 'power2.in', onComplete: go });
+        } else {
+          go();
+        }
+        return;
+      }
+      if (currentPage.value === 3) {
+        if (!isShowingRecommendation.value) return startRecommendations();
+        return nextRecommendationStep();
+      }
+      if (currentPage.value === 4) showToast("今日治愈卡已经生成");
+    };
+
+    const prevPage = () => {
+      if (currentPage.value === 2 && isShuffling.value) return; // block back during shuffle
+      if (currentPage.value === 3 && isShowingRecommendation.value) {
+        isShowingRecommendation.value = false;
+        recommendationIndex.value = 0;
+        recommendationQueue.value = [];
+        return;
+      }
+      if (currentPage.value > 1) currentPage.value -= 1;
+    };
+
+    const resetDemo = () => {
+      currentPage.value = 1;
+      selectedMood.value = "";
+      selectedEmotion.value = null;
+      selectedHealingOptions.value = [];
+      recommendationQueue.value = [];
+      recommendationIndex.value = 0;
+      isShowingRecommendation.value = false;
+      isShuffling.value = false;
+      tarotRevealed.value = false;
+      tarotSelectedCard.value = null;
+      revealedCard.value = null;
+      toastMessage.value = "";
+      if (tarotRevealPanelRef.value) gsap.set(tarotRevealPanelRef.value, { y: '100%' });
+      tCardRefs.value.forEach(el => { if (el) el.classList.remove('t-card-selected'); });
+    };
+
+    return {
+      currentPage, selectedMood, selectedEmotion, toastMessage,
+      emotions, tarotFullCards,
+      tCardRefs, tSceneRef, tSceneInnerRef, tarotRevealPanelRef,
+      tGhostContainerRef, tCenterRingRef, tOverlayRef, tarotContainerRef,
+      isShuffling, tarotRevealed, tarotSelectedCard, revealedCard,
+      selectedHealingOptions, recommendationQueue, recommendationIndex,
+      isShowingRecommendation, currentRecommendationKey,
+      healingOptions, currentWarmQuote, recommendationDetails,
+      summaryItems, pageViewKey, revealedTarotName, tarotPhase,
+      summaryMoodText, nextButtonLabel,
+      selectEmotion, startJourney, startTarotShuffle, resetTarotShuffle,
+      toggleHealingOption, startRecommendations, nextRecommendationStep,
+      nextPage, prevPage, resetDemo,
+      onTarotMouseMove, onTarotTouchMove, onTarotMouseLeave,
+    };
+  }
+}).mount("#app");
+</script>
+</body>
+</html>
